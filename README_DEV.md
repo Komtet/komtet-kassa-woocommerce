@@ -69,7 +69,7 @@ make build
 ## Установка CMS
 * Запустить контейнер
 ```sh
-make start_web7
+make start_web8
 ```
 
 * Проект будет доступен по адресу: localhost:8110;
@@ -90,11 +90,6 @@ make start_web7
 * Собрать проект
 ```sh
 make build
-```
-
-* Запустить проект на php7.2
-```sh
-make start_web7
 ```
 
 * Запустить проект на php8.2

@@ -8,6 +8,7 @@ Version: 1.8.1
 Author URI: http://kassa.komtet.ru/
 */
 
+use Komtet\KassaSdk\v1\Agent;
 use Komtet\KassaSdk\v1\CalculationMethod;
 use Komtet\KassaSdk\v1\CalculationSubject;
 use Komtet\KassaSdk\v1\Check;
@@ -141,6 +142,9 @@ final class KomtetKassa {
 
                 return $position;
             }
+            else {
+                return;
+            }
         } else {
             return;
         }
@@ -260,11 +264,18 @@ final class KomtetKassa {
                     $position = self::setPositionProps($order, $order_id, $position);
                 }
 
-                if ($position) {
-                    $check->addPosition($position);
-                } else {
+                if (!$position) {
                     return;
                 }
+
+                $supplier_name = $product->get_attribute('komtet_kassa_supplier_name');
+                $supplier_inn = $product->get_attribute('komtet_kassa_supplier_inn');
+
+                if ($position && $supplier_name && $supplier_inn) {
+                    $position->setAgent(new Agent(Agent::AGENT, '', $supplier_name, $supplier_inn));
+                }
+
+                $check->addPosition($position);
             }
 
             // shipping
@@ -309,6 +320,11 @@ final class KomtetKassa {
             $error_message = $e->getMessage();
         }
         do_action('komtet_kassa_report_create', $order_id, $check->asArray(), $response, $error_message);
+        $logger = wc_get_logger();
+        $logger->info(
+            print_r( 'Komtet Kassa, order id' . $order_id . '. Error: ' . $error_message, true ),
+            array( 'source' => 'order-debug' )
+        );
     }
 
     public function add_query_vars($vars) {
