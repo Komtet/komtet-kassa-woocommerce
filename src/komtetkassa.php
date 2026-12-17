@@ -8,6 +8,7 @@ Version: 1.8.1
 Author URI: http://kassa.komtet.ru/
 */
 
+use Komtet\KassaSdk\v1\Agent;
 use Komtet\KassaSdk\v1\CalculationMethod;
 use Komtet\KassaSdk\v1\CalculationSubject;
 use Komtet\KassaSdk\v1\Check;
@@ -127,23 +128,28 @@ final class KomtetKassa {
 
     # Собираем позиции для чека, если параметры соответствуют условиям, иначе прерываем процесс фискализации
     public function setPositionProps($order, $order_id, $position, $calculation_subject = CalculationSubject::PRODUCT) {
-        if ($order->get_status() == get_option('komtetkassa_fiscalize_pre_payment_full')) {
+        $status = $order->get_status();
+        $prepayment_status_option = get_option('komtetkassa_fiscalize_pre_payment_full');
+
+        if ($status == $prepayment_status_option) {
             $position->setCalculationSubject(CalculationSubject::PAYMENT);
             $position->setCalculationMethod(CalculationMethod::PRE_PAYMENT_FULL);
 
             return $position;
-        } elseif ($order->get_status() == get_option('komtetkassa_fiscalize_full_payment')) {
-            if ((get_option('komtetkassa_fiscalize_pre_payment_full') == 'no_check') ||
-                ($this->report->get_check_calculation_method($order_id) == CalculationMethod::PRE_PAYMENT_FULL)
-            ) {
-                $position->setCalculationSubject($calculation_subject);
-                $position->setCalculationMethod(CalculationMethod::FULL_PAYMENT);
-
-                return $position;
-            }
-        } else {
-            return;
         }
+
+        if (
+            $status == get_option('komtetkassa_fiscalize_full_payment') &&
+            ($prepayment_status_option == 'no_check' ||
+                $this->report->get_check_calculation_method($order_id) == CalculationMethod::PRE_PAYMENT_FULL)
+        ) {
+            $position->setCalculationSubject($calculation_subject);
+            $position->setCalculationMethod(CalculationMethod::FULL_PAYMENT);
+
+            return $position;
+        }
+
+        return null;
     }
 
     public function setPaymentProps($order) {
@@ -260,11 +266,18 @@ final class KomtetKassa {
                     $position = self::setPositionProps($order, $order_id, $position);
                 }
 
-                if ($position) {
-                    $check->addPosition($position);
-                } else {
+                if (!$position) {
                     return;
                 }
+
+                $supplier_name = $product->get_attribute('komtet_kassa_supplier_name');
+                $supplier_inn = $product->get_attribute('komtet_kassa_supplier_inn');
+
+                if ($supplier_name && $supplier_inn) {
+                    $position->setAgent(new Agent(Agent::AGENT, '', $supplier_name, $supplier_inn));
+                }
+
+                $check->addPosition($position);
             }
 
             // shipping
